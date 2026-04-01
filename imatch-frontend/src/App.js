@@ -1,8 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import './App.css';
-import { signup, login } from './services/api';
+import { signup, login, getProfile } from './services/api';
 
-function App() {
+// Pages
+import Dashboard from './pages/Dashboard';
+import ProfileSetup from './pages/ProfileSetup';
+import Chat from './pages/Chat';
+
+// Auth Component
+function AuthPage({ onLogin }) {
     const [isLogin, setIsLogin] = useState(true);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -20,13 +27,13 @@ function App() {
             let response;
             if (isLogin) {
                 response = await login(email, password);
-                setMessage('Welcome back! 🎉');
+                setMessage('Welcome back');
             } else {
                 response = await signup(email, password);
-                setMessage('Account created! Welcome to iMatch 🚀');
+                setMessage('Account created');
             }
             localStorage.setItem('token', response.data.token);
-            console.log('Success:', response.data);
+            onLogin();
         } catch (err) {
             setError(err.response?.data?.message || 'Something went wrong');
         } finally {
@@ -152,6 +159,75 @@ function App() {
                 </div>
             </div>
         </div>
+    );
+}
+
+// Main App
+function App() {
+    const [isAuthenticated, setIsAuthenticated] = useState(false);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const token = localStorage.getItem('token');
+        if (token) {
+            // Verify token is valid
+            getProfile()
+                .then(() => setIsAuthenticated(true))
+                .catch(() => {
+                    localStorage.removeItem('token');
+                    setIsAuthenticated(false);
+                })
+                .finally(() => setLoading(false));
+        } else {
+            setLoading(false);
+        }
+    }, []);
+
+    if (loading) {
+        return (
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
+                Loading...
+            </div>
+        );
+    }
+
+    return (
+        <BrowserRouter>
+            <Routes>
+                <Route 
+                    path="/" 
+                    element={
+                        isAuthenticated ? 
+                        <Navigate to="/dashboard" /> : 
+                        <AuthPage onLogin={() => setIsAuthenticated(true)} />
+                    } 
+                />
+                <Route 
+                    path="/dashboard" 
+                    element={
+                        isAuthenticated ? 
+                        <Dashboard onLogout={() => setIsAuthenticated(false)} /> : 
+                        <Navigate to="/" />
+                    } 
+                />
+                <Route 
+                    path="/profile-setup" 
+                    element={
+                        isAuthenticated ? 
+                        <ProfileSetup /> : 
+                        <Navigate to="/" />
+                    } 
+                />
+                <Route 
+                    path="/chat/:userId" 
+                    element={
+                        isAuthenticated ? 
+                        <Chat /> : 
+                        <Navigate to="/" />
+                    } 
+                />
+            </Routes>
+        </BrowserRouter>
     );
 }
 

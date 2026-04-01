@@ -22,7 +22,11 @@ const UserSchema = new mongoose.Schema({
         type: [String],
         default: []
     },
-    rating: {
+    totalRating: {
+        type: Number,
+        default: 0
+    },
+    ratingCount: {
         type: Number,
         default: 0
     },
@@ -37,5 +41,16 @@ const UserSchema = new mongoose.Schema({
 }, {
     timestamps: true
 });
+
+UserSchema.virtual('averageRating').get(function() {
+    if (this.ratingCount === 0) return 0;
+    return (this.totalRating / this.ratingCount).toFixed(1);
+});
+
+UserSchema.methods.updateRating = function(newRating) {
+    this.totalRating += newRating;
+    this.ratingCount += 1;
+    return this.save();
+};
 
 module.exports = mongoose.model('User', UserSchema);
